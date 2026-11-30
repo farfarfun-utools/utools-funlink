@@ -1,7 +1,7 @@
 {
   "name": "@farfarfun/utools-funlink",
   "funbuild": { "build": "sh build.sh" },
-  "version": "1.0.4",
+  "version": "1.0.5",
   "private": true,
   "type": "module",
   "engines": {

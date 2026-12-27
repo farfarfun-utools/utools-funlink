@@ -15,16 +15,18 @@ const emit = defineEmits(['select', 'manage', 'empty-trash', 'cycle-theme', 'set
 <template>
   <header class="header">
     <nav class="top-nav" aria-label="网址分类" :style="{ borderRadius: `0 0 ${rounded}px ${rounded}px` }" @contextmenu.prevent="emit('manage', $event)">
-      <button
-        v-for="category in roots"
-        :key="category.id"
-        type="button"
-        :class="{ active: activeRootId === category.id }"
-        @click="emit('select', `category:${category.id}`)"
-      >
-        <span>{{ category.name }}</span>
-      </button>
-      <button type="button" :class="{ active: currentView === 'inbox' }" @click="emit('select', 'inbox')"><span>收集箱</span></button>
+      <div class="category-strip">
+        <button
+          v-for="category in roots"
+          :key="category.id"
+          type="button"
+          :class="{ active: activeRootId === category.id }"
+          @click="emit('select', `category:${category.id}`)"
+        >
+          <span>{{ category.name }}</span>
+        </button>
+        <button type="button" :class="{ active: currentView === 'inbox' }" @click="emit('select', 'inbox')"><span>收集箱</span></button>
+      </div>
       <button type="button" :class="{ active: currentView === 'favorites' }" @click="emit('select', 'favorites')"><span>常用</span></button>
       <button class="fly-button" type="button" :class="{ active: currentView === 'quick' }" title="网页快开" aria-label="网页快开" @click="emit('select', 'quick')">
         <i class="iconfont icon-fly" aria-hidden="true" />

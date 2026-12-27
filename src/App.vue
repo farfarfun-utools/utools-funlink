@@ -226,6 +226,7 @@ onBeforeUnmount(() => {
     />
     <SettingsDialog
       ref="settingsDialog"
+      :feedback="toast.visible && toast.error ? toast.message : ''"
       :settings="state.settings"
       :bookmarks="state.bookmarks"
       :backup-data="state"

@@ -950,3 +950,24 @@ test('setupUtools 收到 files/window 这类非文本载荷时不会把它当字
     assert.deepEqual(added, [{ url: '' }], '非文本载荷应该回落成空串，而不是被 String() 拼成 [object Object]')
   })
 })
+
+test('无效文件、空备份、全重复追加与取消替换均保留原库', () => {
+  const prompts = []
+  withEnv({ confirm: text => { prompts.push(text); return false } }, () => {
+    const api = useFunLink()
+    api.saveBookmark({ id: 'original', title: '旧网址', url: 'https://one.example' })
+    api.saveNote('original', '保留')
+    const before = JSON.stringify(api.state.value)
+    const replace = { mode: 'replace' }
+    assert.equal(api.processDataFile('import', '<html></html>', replace), false)
+    assert.equal(api.processDataFile('import', '<a href="/a">路径</a>', replace), false)
+    assert.equal(api.processDataFile('restore', JSON.stringify(emptyBackup())), false)
+    assert.equal(api.processDataFile('import', '<a href="https://one.example">已有</a>'), false)
+    assert.deepEqual(prompts, [])
+    const html = '<a href="https://new.example">新</a><a href="https://new.example/">重复</a><a href="bad:link">无效</a>'
+    assert.equal(api.processDataFile('import', html, replace), false)
+    assert.match(prompts[0], /将导入 1 个网址，跳过重复 1 个、无效 1 个/)
+    assert.match(prompts[0], /将清除原有 1 个网址/)
+    assert.equal(JSON.stringify(api.state.value), before)
+  })
+})

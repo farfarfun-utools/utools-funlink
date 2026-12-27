@@ -10,11 +10,11 @@
   border-bottom: 1px solid var(--border);
   border-radius: 0 0 36px 36px;
   background: var(--nav-bg);
-  overflow-x: auto;
-  scrollbar-width: none;
+  overflow: hidden;
 }
-.top-nav::-webkit-scrollbar { display: none; }
-.top-nav > button:not(.round-button) {
+.category-strip { display: flex; align-items: center; gap: inherit; min-width: 0; overflow-x: auto; scrollbar-width: thin; padding: 4px; }
+.category-strip::-webkit-scrollbar { height: 3px; }
+.top-nav button:not(.round-button) {
   position: relative;
   height: 32px;
   flex: 0 0 auto;
@@ -30,17 +30,17 @@
   white-space: nowrap;
   transition: color .16s ease, background-color .16s ease, box-shadow .16s ease;
 }
-.top-nav > button:not(.round-button):hover {
+.top-nav button:not(.round-button):hover {
   background: var(--nav-pill-hover);
   color: var(--text-strong);
 }
-.top-nav > button:not(.round-button).active {
+.top-nav button:not(.round-button).active {
   background: var(--nav-pill-active-bg);
   color: var(--nav-pill-active-color);
   font-weight: 600;
   box-shadow: inset 0 0 0 1px var(--nav-pill-active-border), var(--nav-pill-active-shadow);
 }
-.top-nav > button:not(.round-button) > span, .top-nav .fly-button > i { position: relative; }
+.top-nav button:not(.round-button) > span, .top-nav .fly-button > i { position: relative; }
 .top-nav .fly-button { width: 34px; padding: 0; font-size: 16px; }
 .top-nav .fly-button .iconfont { font-size: 16px; }
 .nav-spacer { min-width: 10px; flex: 1 1 auto; }

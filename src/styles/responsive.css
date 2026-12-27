@@ -10,9 +10,12 @@
 
 @media (max-width: 620px) {
   .bookmark-dialog { max-height: calc(100dvh - 16px); overflow-y: auto; }
-  .top-nav { padding-right: 12px; padding-left: 12px; gap: 2px; overflow-x: auto; }
-  .top-nav > button:not(.round-button) { padding: 0 10px; font-size: 13px; }
-  .round-button { width: 28px; height: 28px; flex-basis: 28px; }
+  .top-nav { padding-right: 12px; padding-left: 12px; gap: 2px; }
+  .top-nav button:not(.round-button) { padding: 0 7px; font-size: 13px; }
+  .top-nav button.fly-button { width: 30px; padding: 0; }
+  .category-strip { padding-inline: 2px; }
+  .round-button { width: 32px; height: 32px; flex-basis: 32px; }
+  .nav-spacer { min-width: 0; }
   .main-view { padding: 12px; }
   .bookmark-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .category-modal { width: calc(100vw - 32px) !important; }

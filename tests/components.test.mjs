@@ -22,7 +22,7 @@ const ROOTS = [
 
 test('顶部导航高亮当前一级分类并回传 category: 前缀', async () => {
   const wrapper = mount(AppHeader, { props: { roots: ROOTS, currentView: 'category:cat_2', activeRootId: 'cat_2', theme: 'dark' } })
-  const buttons = wrapper.findAll('.top-nav > button')
+  const buttons = wrapper.findAll('.category-strip > button')
 
   assert.ok(!buttons[0].classes('active'))
   assert.ok(buttons[1].classes('active'))
@@ -248,4 +248,22 @@ test('关键词对话框每次打开都清空上一次的输入', async () => {
   await nextTick()
 
   assert.equal(wrapper.find('input').element.value, '')
+})
+
+test('解析浏览器导出的多层文件夹，重复网址保留所有所属目录', async () => {
+  const { parseBookmarkHtml } = await import('../src/lib/core.ts')
+  const html = `<DL><p>
+    <DT><H3>资料</H3>
+    <DL><p>
+      <DT><A HREF="https://example.org/">首页</A>
+      <DT><H3>开发</H3>
+      <DL><p><DT><A HREF="https://example.org/">重复</A></DL><p>
+    </DL><p>
+    <DT><A HREF="javascript:void(0)">无效</A>
+  </DL>`
+  const result = parseBookmarkHtml(html)
+  assert.equal(result.entries.length, 1)
+  assert.deepEqual([...result.entries[0].folders], ['资料', '资料 / 开发'])
+  assert.equal(result.invalid, 1)
+  assert.equal(result.duplicates, 1)
 })

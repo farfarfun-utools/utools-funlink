@@ -202,22 +202,43 @@ export function isSafeUrl(value: unknown): boolean {
   }
 }
 
-/** 从浏览器书签 HTML 中提取去重后的网址。 */
-export function parseBookmarkHtml(html: string): { title: string, url: string }[] {
+// 浏览器书签用 DT/H3 标题和嵌套 DL 表示目录。保留完整路径以适配两级分类。
+function bookmarkFolder(anchor: Element): string {
+  const path: string[] = []
+  for (let node = anchor.parentElement; node; node = node.parentElement) {
+    if (node.tagName !== 'DL') continue
+    const header = node.previousElementSibling
+    if (header?.tagName === 'H3' && header.textContent?.trim()) path.unshift(header.textContent.trim())
+  }
+  return path.join(' / ')
+}
+
+export function parseBookmarkHtml(html: string) {
   const document = new DOMParser().parseFromString(html, 'text/html')
-  const seen = new Set<string>()
-  const result: { title: string, url: string }[] = []
+  const entries = new Map<string, { title: string, url: string, folders: Set<string> }>()
+  let invalid = 0
+  let duplicates = 0
   for (const anchor of document.querySelectorAll('a[href]')) {
+    let url: string
     try {
-      const url = normalizeUrl(anchor.getAttribute('href'))
-      if (seen.has(url)) continue
-      seen.add(url)
-      result.push({ title: anchor.textContent?.trim() || new URL(url).hostname, url })
+      const href = anchor.getAttribute('href')?.trim() || ''
+      // 书签文件里的相对路径无法推断站点，不能把它们拼成新域名。
+      if (!/^(https?|ftp|file):\/\//i.test(href)) throw new Error('不是完整网址')
+      url = normalizeUrl(href)
     } catch {
-      // 跳过协议不安全或格式非法的链接
+      invalid++
+      continue
+    }
+    const folder = bookmarkFolder(anchor)
+    const previous = entries.get(url)
+    if (previous) {
+      duplicates++
+      previous.folders.add(folder)
+    } else {
+      entries.set(url, { url, title: anchor.textContent?.trim() || new URL(url).hostname || url, folders: new Set([folder]) })
     }
   }
-  return result
+  return { entries: [...entries.values()], invalid, duplicates }
 }
 
 /** 取网址的源（协议 + 域名 + 端口），解析不出来时返回空串。 */

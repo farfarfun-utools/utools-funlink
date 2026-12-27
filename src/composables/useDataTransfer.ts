@@ -5,7 +5,7 @@
 // 悄悄算成功的话，用户要到下次打开插件才发现恢复没生效。
 
 import { type Ref } from 'vue'
-import { IMPORT_COLORS, createId, displayHost, initials, parseBookmarkHtml, splitTitle } from '../lib/core'
+import { IMPORT_COLORS, createId, displayHost, initials, normalizeUrl, parseBookmarkHtml, splitTitle } from '../lib/core'
 import { removeQuickFeature, resetQuickFeatures } from '../lib/features'
 import { withInlineIcons } from '../lib/iconStore'
 import { convertLegacyExport, isLegacyExport } from '../lib/legacy'
@@ -71,6 +71,11 @@ export function useDataTransfer({ state, storageError, saveState, showToast, app
     const legacy = isLegacyExport(parsed) ? convertLegacyExport(parsed) : null
     const { state: restored, dropped: preparedDropped } = prepareState(legacy ? legacy.state : parsed)
     const dropped = (legacy?.dropped || 0) + preparedDropped
+    if (state.value.bookmarks.length && !restored.bookmarks.length) {
+      showToast('备份不含有效网址，已保留原收藏', true)
+      return false
+    }
+    if (!window.confirm(`将恢复 ${restored.bookmarks.length} 个网址，跳过 ${dropped} 条无效记录。当前 ${state.value.bookmarks.length} 个网址、分类和设置都会被替换，确认恢复？`)) return false
     const previousQuickIds = state.value.bookmarks.filter(bookmark => bookmark.quick).map(bookmark => bookmark.id)
     state.value = restored
     // 恢复成功即说明拿到了可用数据，可以解除只读保护。
@@ -91,38 +96,59 @@ export function useDataTransfer({ state, storageError, saveState, showToast, app
   }
 
   function importBookmarks(content: string, options: TransferOptions): boolean {
-    const imported = parseBookmarkHtml(content)
-    const previousQuickIds = options.mode === 'replace'
-      ? state.value.bookmarks.filter(bookmark => bookmark.quick).map(bookmark => bookmark.id)
-      : []
-    if (options.mode === 'replace') {
-      state.value.categories = []
-      state.value.bookmarks = []
+    const { entries, invalid, duplicates } = parseBookmarkHtml(content)
+    const replace = options.mode === 'replace'
+    const current = state.value
+    const existing = new Set(current.bookmarks.map(bookmark => normalizeUrl(bookmark.url)))
+    const pending = replace ? entries : entries.filter(entry => !existing.has(entry.url))
+    if (!pending.length) {
+      showToast(entries.length ? '网址已全部收藏，未新增分类' : '未找到有效网址，已保留原收藏', true)
+      return false
     }
-    const categoryId = createId('category-import')
-    state.value.categories.push({ id: categoryId, name: '导入书签', parentId: '', tabPosition: options.tabPosition || 'left' })
-    const existing = new Set(state.value.bookmarks.map(bookmark => bookmark.url))
-    const bookmarks: Bookmark[] = imported.filter(bookmark => !existing.has(bookmark.url)).map((bookmark, index): Bookmark => {
-      // 浏览器书签常写成「名称 - 简介」，按设置里的分隔符拆开。
-      const { title, description } = splitTitle(bookmark.title, state.value.settings.importSplit)
+    const folders = new Set(pending.flatMap(entry => [...entry.folders]))
+    const grouped = folders.size > 1 || !folders.has('')
+    const names = [...folders].map(name => name || '未分类')
+    const summary = [
+      replace ? '替换导入' : '追加导入',
+      `将导入 ${pending.length} 个网址，跳过重复 ${duplicates + entries.length - pending.length} 个、无效 ${invalid} 个。`,
+      grouped ? `导入书签下新增 ${folders.size} 个分类（${names.slice(0, 4).map(n => n.slice(0, 40)).join('、')}${names.length > 4 ? '…' : ''}）` : '将新建“导入书签”分类。',
+      replace ? `将清除原有 ${current.bookmarks.length} 个网址和 ${current.categories.length} 个分类，包括笔记和废纸篓。确认替换？` : '原书签和笔记会保留。确认追加？',
+    ]
+    if (!window.confirm(summary.join('\n'))) return false
+
+    const previousQuickIds = replace ? current.bookmarks.filter(b => b.quick).map(b => b.id) : []
+    const rootId = createId('category-import')
+    const categories: Category[] = [{ id: rootId, name: '导入书签', parentId: '', tabPosition: options.tabPosition || 'left' }]
+    const folderIds = new Map<string, string>()
+    if (grouped) {
+      for (const path of folders) {
+        const id = createId('category')
+        categories.push({ id, name: path || '未分类', parentId: rootId })
+        folderIds.set(path, id)
+      }
+    }
+    const bookmarks: Bookmark[] = pending.map((entry, index) => {
+      const { title, description } = splitTitle(entry.title, current.settings.importSplit)
+      const categoryIds = [...entry.folders].map(folder => folderIds.get(folder) || rootId)
       return {
-        ...bookmark,
+        url: entry.url,
         id: createId('bookmark-import'),
-        title: title || bookmark.title,
-        description: description || displayHost(bookmark.url),
-        categoryId,
-        categoryIds: [categoryId],
+        title: title || entry.title,
+        description: description || displayHost(entry.url),
+        categoryId: categoryIds[0], categoryIds,
         color: IMPORT_COLORS[index % IMPORT_COLORS.length],
-        iconType: 'text',
-        icon: initials(title || bookmark.title),
-        urls: [],
+        iconType: 'text', icon: initials(title || entry.title), urls: [],
         browser: '', favorite: false, quick: false, note: '', deletedAt: null,
       }
     })
-    state.value.bookmarks.push(...bookmarks)
-    state.value.currentView = `category:${categoryId}`
-    state.value.lastCategoryId = categoryId
+    state.value = {
+      ...current,
+      categories: replace ? categories : current.categories.concat(categories),
+      bookmarks: replace ? bookmarks : current.bookmarks.concat(bookmarks),
+      currentView: `category:${rootId}`, lastCategoryId: rootId,
+    }
     const saved = saveState()
+    if (!saved) state.value = current
     if (saved) {
       writeLocalView({ currentView: state.value.currentView, lastCategoryId: state.value.lastCategoryId })
       previousQuickIds.forEach(removeQuickFeature)
